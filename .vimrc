@@ -58,7 +58,12 @@ call plug#begin('~/.vim/plugged')
 
 Plug 'vim-airline/vim-airline', { 'on': [] }
 Plug 'vim-airline/vim-airline-themes', { 'on': [] }
-Plug 'tpope/vim-commentary', { 'on': 'Commentary' }
+Plug 'ctrlpvim/ctrlp.vim'
+Plug 'justinmk/vim-dirvish'
+Plug 'iamcco/markdown-preview.nvim', { 'for': ['markdown', 'vim-plug'], 'do': { -> mkdp#util#install_sync() } }
+Plug 'tpope/vim-commentary'
+Plug 'tpope/vim-surround'
+Plug 'tpope/vim-repeat'
 Plug 'vimpostor/vim-lumen', { 'on': [] }
 
 call plug#end()
@@ -81,6 +86,14 @@ set synmaxcol=200
 set updatetime=300
 
 " Mappings
+" Browse the current file's directory (also available with Dirvish's -)
+nnoremap <silent> <leader>e :Dirvish %:p:h<CR>
+
+augroup markdown_preview_shortcut
+    autocmd!
+    autocmd FileType markdown nnoremap <buffer> <silent> <leader>mp :MarkdownPreviewToggle<CR>
+augroup END
+
 " Window navigation
 nnoremap <C-h> <C-w>h
 nnoremap <C-j> <C-w>j
