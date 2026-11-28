@@ -14,13 +14,24 @@ function __ai_prune_versions --argument-names versions selected kind
         # Re-read the selected version and running binaries before each removal.
         set -l current (path resolve -- "$selected")
         if test "$kind" = cursor
+            # After migration Grok lives outside the Cursor release tree.
+            set -l grok_host "$HOME/.grok/bin/agent-host"
+            if not test -x "$selected"; or test "$current" != (path resolve -- "$grok_host")
+                printf 'Skipping cleanup: cannot identify Grok via %s\n' "$selected" >&2
+                return 1
+            end
             set current (path dirname -- "$current")
-        end
-        if not test -e "$selected"; or test (path dirname -- "$current") != "$versions"
+            # A partial migration can leave either launcher on a legacy release.
+            for launcher in (command -sa agent cursor-agent) "$HOME/.local/bin/agent" "$HOME/.local/bin/cursor-agent"
+                if test -x "$launcher"
+                    set -a current (path dirname -- (path resolve -- "$launcher"))
+                end
+            end
+        else if not test -e "$selected"; or test (path dirname -- "$current") != "$versions"
             printf 'Skipping cleanup: cannot identify current version via %s\n' "$selected" >&2
             return 1
         end
-        if test "$entry" = "$current"
+        if contains -- "$entry" $current
             printf 'Keep current: %s\n' "$entry"
             continue
         end
@@ -42,18 +53,18 @@ function __ai_prune_versions --argument-names versions selected kind
     end
 end
 
-function update_ai --description 'Update Claude, Codex, and Cursor Agent; prune unused native versions'
+function update_ai --description 'Update Claude, Codex, and Grok Build; prune unused native versions'
     argparse --max-args=0 h/help -- $argv; or return 2
     if set -q _flag_help
-        printf 'Usage: update_ai\nUpdates Claude, then Codex, then Cursor Agent (if agent is installed), then cleans old Claude/CLI/app-server/Cursor Agent versions.\nRequires lsof for running-version detection.\n'
+        printf 'Usage: update_ai\nUpdates Claude and Codex, plus Grok Build if installed.\nPrunes unused Claude, Codex CLI/app-server, and legacy Cursor Agent releases using lsof.\n'
         return 0
     end
     claude update; and codex update; or return $status
-    set -l cursor_bin (command -s agent)
-    if test -n "$cursor_bin"
-        command agent update; or return $status
+    set -l grok_bin (command -s grok)
+    if test -n "$grok_bin"
+        command "$grok_bin" update; or return $status
     else
-        printf 'Skipping Cursor Agent: agent not installed.\n'
+        printf 'Skipping Grok Build and legacy Cursor cleanup: grok not installed.\n'
     end
 
     set -l data_home "$HOME/.local/share"
@@ -66,7 +77,7 @@ function update_ai --description 'Update Claude, Codex, and Cursor Agent; prune 
         set -l root "$codex_home/packages/$package"
         __ai_prune_versions "$root/releases" "$root/current" codex; or return $status
     end
-    if test -n "$cursor_bin"
-        __ai_prune_versions "$HOME/.local/share/cursor-agent/versions" "$cursor_bin" cursor; or return $status
+    if test -n "$grok_bin"
+        __ai_prune_versions "$HOME/.local/share/cursor-agent/versions" "$grok_bin" cursor; or return $status
     end
 end
